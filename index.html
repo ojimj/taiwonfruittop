@@ -67,6 +67,36 @@ footer p {margin-bottom:1rem}
   .controls {padding-block:1.6rem}
   .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+.inquiry {background:#f5edf8;scroll-margin-top:1rem}
+.inquiry-layout {display:grid;gap:2rem}
+.inquiry-intro p {max-width:28rem;color:#705378}
+.inquiry-form {background:white;border:1px solid #e4d4e9;border-radius:1.25rem;padding:clamp(1.25rem,3vw,2.5rem);box-shadow:0 12px 36px #3a154508}
+.form-grid {display:grid;gap:1.15rem}
+.field {display:grid;gap:.4rem;min-width:0}
+.field label {font-weight:700}
+.field input,.field select,.field textarea {width:100%;min-width:0;border:1px solid #cfbed5;border-radius:.65rem;background:#fffcff;color:var(--plum);font:inherit;padding:.8rem .9rem}
+.field textarea {min-height:110px;resize:vertical}
+.field small,.form-note {color:#755d7c;font-size:.88rem}
+.form-note {margin-top:1rem}
+.submit-button,.copy-message {width:auto;height:auto;min-height:48px;padding:.7rem 1.3rem;border:0;border-radius:999px;font:700 1rem/1.5 inherit;background:#562268;color:white}
+.submit-button {margin-top:1.3rem}
+.submit-button:hover,.copy-message:hover {background:#391347;color:white}
+.inquiry-result {margin-top:1.25rem;padding:1rem;border-radius:.75rem;background:#f5edf8}
+.inquiry-result textarea {width:100%;height:180px;margin:.7rem 0;padding:.75rem;font:inherit;border:1px solid #cfbed5;border-radius:.5rem}
+.contact-actions {display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.line-link {display:inline-flex;align-items:center;gap:.65rem;min-height:48px;padding:.6rem 1.2rem;border-radius:999px;background:#06c755;color:white;text-decoration:none;font-weight:700}
+.line-link:hover {background:#05ad49}
+.line-link svg {width:30px;height:30px;flex-shrink:0}
+.qr-panel {margin-top:1.5rem;width:fit-content;max-width:100%;padding:1.25rem;border-radius:1rem;background:white;color:var(--plum);text-align:center}
+.qr-panel img {display:block;width:220px;max-width:100%;height:auto;margin:auto}
+.qr-panel p {margin:0;font-weight:700}
+.qr-panel small {display:block;color:#705378}
+@media(min-width:48rem) {
+.inquiry-layout {grid-template-columns:.8fr 1.2fr;align-items:start;gap:clamp(2rem,5vw,5rem)}
+.form-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+.field-wide {grid-column:1/-1}
+}
 </style>
 </head>
 <body>
@@ -75,7 +105,7 @@ footer p {margin-bottom:1rem}
   <div class="bar">
     <a class="brand" href="#top">台完水果霸</a>
     <nav aria-label="主要導覽">
-      <a href="#fruit">水果怎麼挑</a><a href="#news">最新消息</a><a href="#contact">聯絡我們</a>
+      <a href="#inquiry">服務諮詢</a><a href="#fruit">水果怎麼挑</a><a href="#news">最新消息</a><a href="#contact">聯絡我們</a>
     </nav>
   </div>
   <div class="copy" id="hero-copy" aria-live="polite" aria-atomic="true">
@@ -105,6 +135,29 @@ footer p {margin-bottom:1rem}
   </div>
 </header>
 <main>
+<section class="inquiry" id="inquiry" aria-labelledby="inquiry-title">
+ <div class="section inquiry-layout">
+  <div class="inquiry-intro"><h2 id="inquiry-title">我們提供的服務諮詢</h2><p>日常鮮果、送禮搭配，或是活動大量訂購，告訴我們你的需求，一起挑到合適的水果。</p></div>
+  <form class="inquiry-form" id="inquiry-form">
+   <div class="form-grid">
+    <div class="field"><label for="customer-name">怎麼稱呼你 <span aria-hidden="true">*</span></label><input id="customer-name" name="name" autocomplete="name" maxlength="80" placeholder="請輸入姓名或稱呼" required></div>
+    <div class="field"><label for="customer-contact">聯絡方式 <span aria-hidden="true">*</span></label><input id="customer-contact" name="contact" autocomplete="off" maxlength="160" placeholder="手機、Email 或 LINE ID" required><small>留下方便聯繫你的其中一種方式。</small></div>
+    <div class="field field-wide"><label for="fruit-choice">水果需求 <span aria-hidden="true">*</span></label><select id="fruit-choice" name="fruit" required><option value="" disabled selected>請選擇想詢問的水果</option>葡萄</option><option>麝香葡萄</option><option>金鑽鳳梨</option><option>旗山香蕉</option></select></div>
+    <div class="field field-wide"><label for="customer-needs">你的需求 <span aria-hidden="true">*</span></label><textarea id="customer-needs" name="needs" maxlength="2000" placeholder="例如送禮 10 盒、預算約 3,000 元，希望下週五收到。" required></textarea></div>
+    <div class="field field-wide"><label for="customer-question">還有什麼想問的？</label><textarea id="customer-question" name="question" maxlength="1000" placeholder="例如保存方式、到貨時間或包裝搭配。"></textarea></div>
+   </div>
+   <p class="form-note">填寫後可產生諮詢內容，複製並貼到我們的 LINE 官方帳號傳送。</p>
+   <button class="submit-button" type="submit">產生 LINE 諮詢內容 <span aria-hidden="true">→</span></button>
+   <div class="inquiry-result" id="inquiry-result" hidden>
+    <p role="status" id="inquiry-status">諮詢內容已整理好，請複製後到 LINE 貼上並傳送。</p>
+    <label for="message-preview">你的諮詢內容</label>
+    <textarea id="message-preview" readonly></textarea>
+    <button class="copy-message" type="button">複製內容</button>
+    <a class="line-link" href="https://line.me/R/ti/p/%40447efnvt" target="_blank" rel="noopener">開啟 LINE 官方帳號 ↗</a>
+   </div>
+  </form>
+ </div>
+</section>
   <section class="section" id="fruit">
     <h2>水果怎麼挑</h2>
     <div class="grid">
@@ -128,10 +181,60 @@ footer p {margin-bottom:1rem}
   <div class="section">
     <h2>聯絡我們</h2>
     <p>想問今天有什麼水果，或想聊聊送禮搭配？打給台完水果霸。</p>
-    <a class="pill" href="tel:0912345678">0912345678 <span aria-hidden="true">↗</span></a>
+    <div class="contact-actions">
+<a class="pill" href="tel:0912345678">0912345678 <span aria-hidden="true">↗</span></a>
+<a class="line-link" id="line-friend" href="https://line.me/R/ti/p/%40447efnvt" target="_blank" rel="noopener">
+<svg viewBox="0 0 40 40" aria-hidden="true"><path fill="white" d="M34 18c0-7-6.3-12-14-12S6 11 6 18c0 6.1 5.2 11.1 12.2 11.9.5.1 1.1.3 1.2.7.2.3.1 1 .1 1l-.3 1.7c-.1.5-.4 2 1.8 1 2.3-1 12.1-7.2 13-13.5z"/><text x="10" y="22" fill="#06c755" font-family="Arial,sans-serif" font-size="9" font-weight="900" letter-spacing="-.5">LINE</text></svg>
+加入 LINE 好友</a></div>
+<div class="qr-panel" id="line-qr" hidden tabindex="-1"><p>用手機 LINE 掃描加入好友</p><img src="data:image/png;base64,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" alt="台完水果霸 LINE 官方帳號加入好友 QR Code" width="280" height="280"><small>@447efnvt</small><a href="https://line.me/R/ti/p/%40447efnvt" target="_blank" rel="noopener">也可直接開啟 LINE ↗</a></div>
   </div>
 </footer>
 <script>
+const lineFriend = document.querySelector("#line-friend");
+const lineQr = document.querySelector("#line-qr");
+const mobileUser = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+lineQr.hidden = mobileUser;
+if (!mobileUser) {
+  lineFriend.removeAttribute("target");
+  lineFriend.setAttribute("aria-controls", "line-qr");
+  lineFriend.setAttribute("aria-expanded", "true");
+}
+lineFriend.addEventListener("click", (event) => {
+  if (mobileUser) return;
+  event.preventDefault();
+  lineQr.hidden = false;
+  lineQr.scrollIntoView({block:"center"});
+  lineQr.focus({preventScroll:true});
+});
+const inquiryForm = document.querySelector("#inquiry-form");
+const messagePreview = document.querySelector("#message-preview");
+inquiryForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const data = new FormData(inquiryForm);
+  messagePreview.value = [
+    "您好，我想詢問水果服務。",
+    "稱呼：" + data.get("name").trim(),
+    "聯絡方式：" + data.get("contact").trim(),
+    "水果需求：" + data.get("fruit"),
+    "需求說明：" + data.get("needs").trim(),
+    "其他問題：" + (data.get("question").trim() || "無")
+  ].join("\n");
+  document.querySelector("#inquiry-result").hidden = false;
+  document.querySelector("#inquiry-status").textContent = "諮詢內容已整理好，請複製後到 LINE 貼上並傳送。";
+  messagePreview.focus();
+});
+document.querySelector(".copy-message").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(messagePreview.value);
+    document.querySelector("#inquiry-status").textContent = "已複製，請到 LINE 貼上並傳送給我們。";
+  } catch {
+    messagePreview.focus();
+    messagePreview.select();
+    document.querySelector("#inquiry-status").textContent = "請長按或使用 Ctrl+C 複製選取的內容，再到 LINE 貼上傳送。";
+  }
+});
+
 const hero = document.querySelector(".hero");
 const video = document.querySelector(".hero-video");
 const videoToggle = document.querySelector(".video-toggle");
