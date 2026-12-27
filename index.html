@@ -146,14 +146,14 @@ footer p {margin-bottom:1rem}
     <div class="field field-wide"><label for="customer-needs">你的需求 <span aria-hidden="true">*</span></label><textarea id="customer-needs" name="needs" maxlength="2000" placeholder="例如送禮 10 盒、預算約 3,000 元，希望下週五收到。" required></textarea></div>
     <div class="field field-wide"><label for="customer-question">還有什麼想問的？</label><textarea id="customer-question" name="question" maxlength="1000" placeholder="例如保存方式、到貨時間或包裝搭配。"></textarea></div>
    </div>
-   <p class="form-note">填寫後可產生諮詢內容，複製並貼到我們的 LINE 官方帳號傳送。</p>
-   <button class="submit-button" type="submit">產生 LINE 諮詢內容 <span aria-hidden="true">→</span></button>
+   <p class="form-note">送出後我們會收到你的服務諮詢，並依你留下的聯絡方式回覆。</p>
+   <button class="submit-button" type="submit">送出服務諮詢 <span aria-hidden="true">→</span></button>
    <div class="inquiry-result" id="inquiry-result" hidden>
-    <p role="status" id="inquiry-status">諮詢內容已整理好，請複製後到 LINE 貼上並傳送。</p>
-    <label for="message-preview">你的諮詢內容</label>
+    <p role="status" id="inquiry-status" tabindex="-1">諮詢內容已整理好，請複製後到 LINE 貼上並傳送。</p>
+    <div id="line-fallback" hidden><label for="message-preview">你的諮詢內容</label>
     <textarea id="message-preview" readonly></textarea>
     <button class="copy-message" type="button">複製內容</button>
-    <a class="line-link" href="https://line.me/R/ti/p/%40447efnvt" target="_blank" rel="noopener">開啟 LINE 官方帳號 ↗</a>
+    <a class="line-link" href="https://line.me/R/ti/p/%40447efnvt" target="_blank" rel="noopener">開啟 LINE 官方帳號 ↗</a></div>
    </div>
   </form>
  </div>
@@ -209,20 +209,66 @@ lineFriend.addEventListener("click", (event) => {
 });
 const inquiryForm = document.querySelector("#inquiry-form");
 const messagePreview = document.querySelector("#message-preview");
-inquiryForm.addEventListener("submit", (event) => {
+let inquirySubmitting = false;
+inquiryForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  if (inquirySubmitting) return;
   const data = new FormData(inquiryForm);
-  messagePreview.value = [
+  const payload = {
+    name: data.get("name").trim(),
+    contact: data.get("contact").trim(),
+    fruit: data.get("fruit"),
+    needs: data.get("needs").trim(),
+    question: data.get("question").trim()
+  };
+  if (!payload.name || !payload.contact || !payload.needs) {
+    document.querySelector("#inquiry-result").hidden = false;
+    document.querySelector("#inquiry-status").textContent = "請填寫稱呼、聯絡方式和需求內容。";
+    return;
+  }
+  payload.message = [
     "您好，我想詢問水果服務。",
-    "稱呼：" + data.get("name").trim(),
-    "聯絡方式：" + data.get("contact").trim(),
-    "水果需求：" + data.get("fruit"),
-    "需求說明：" + data.get("needs").trim(),
-    "其他問題：" + (data.get("question").trim() || "無")
+    "稱呼：" + payload.name,
+    "聯絡方式：" + payload.contact,
+    "水果需求：" + payload.fruit,
+    "需求說明：" + payload.needs,
+    "其他問題：" + (payload.question || "無")
   ].join("\n");
+  payload.source = "taiwonfruittop";
+  payload.submittedAt = new Date().toISOString();
+  messagePreview.value = payload.message;
+  const submitButton = inquiryForm.querySelector('[type="submit"]');
+  const status = document.querySelector("#inquiry-status");
+  const fallback = document.querySelector("#line-fallback");
+  inquirySubmitting = true;
+  submitButton.disabled = true;
+  submitButton.textContent = "正在送出…";
+  inquiryForm.setAttribute("aria-busy", "true");
   document.querySelector("#inquiry-result").hidden = false;
-  document.querySelector("#inquiry-status").textContent = "諮詢內容已整理好，請複製後到 LINE 貼上並傳送。";
-  messagePreview.focus();
+  fallback.hidden = true;
+  status.textContent = "正在傳送你的諮詢，請稍候。";
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 20000);
+  try {
+    const response = await fetch("https://n8n-production-d1dcaa6f.up.railway.app/webhook/contact", {
+      method: "POST",
+      body: new URLSearchParams(payload),
+      signal: controller.signal
+    });
+    if (!response.ok) throw new Error("Webhook rejected submission");
+    status.textContent = "諮詢已送出，謝謝你！我們會依你留下的聯絡方式回覆。";
+    inquiryForm.reset();
+  } catch {
+    status.textContent = "目前無法確認是否送達，填寫內容已保留。你可以稍後再試，或複製下方內容透過 LINE 聯絡我們。";
+    fallback.hidden = false;
+  } finally {
+    clearTimeout(timeout);
+    inquirySubmitting = false;
+    submitButton.disabled = false;
+    submitButton.textContent = "送出服務諮詢";
+    inquiryForm.removeAttribute("aria-busy");
+    status.focus({preventScroll:true});
+  }
 });
 document.querySelector(".copy-message").addEventListener("click", async () => {
   try {
