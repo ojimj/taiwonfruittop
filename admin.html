@@ -1,0 +1,648 @@
+以下存成 `admin.html`，與 `index.html` 放在同一個資料夾。首頁無需修改。Supabase 的 `members` 資料表需設定 RLS，讓授權的管理員能讀取、新增與修改資料。
+
+```html
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>會員管理後台｜台完水果霸</title>
+  <style>
+    :root {
+      --purple: #562268;
+      --plum: #2a1235;
+      --paper: #fcf7fd;
+      --border: #e4d4e9;
+      --muted: #705378;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--plum);
+      font: 1rem/1.6 "Microsoft JhengHei", system-ui, sans-serif;
+    }
+
+    h1, h2, p { margin: 0; }
+    button, input, select, textarea { font: inherit; }
+    button, input, select, textarea { min-height: 44px; }
+    button { cursor: pointer; }
+    button:disabled { cursor: wait; opacity: .6; }
+
+    :focus-visible {
+      outline: 3px solid #ad69bc;
+      outline-offset: 3px;
+    }
+
+    button {
+      padding: .65rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: .7rem;
+      background: white;
+      color: var(--plum);
+      font-weight: 700;
+    }
+
+    button.primary {
+      background: var(--purple);
+      border-color: var(--purple);
+      color: white;
+    }
+
+    button:hover { filter: brightness(.95); }
+
+    input, select, textarea {
+      width: 100%;
+      padding: .7rem .85rem;
+      border: 1px solid #cfbed5;
+      border-radius: .6rem;
+      background: white;
+      color: var(--plum);
+    }
+
+    textarea { min-height: 130px; resize: vertical; }
+    label { display: grid; gap: .4rem; font-weight: 700; }
+    label span { font-weight: 400; color: var(--muted); }
+
+    .login {
+      max-width: 440px;
+      margin: 10svh auto;
+      padding: 1.25rem;
+    }
+
+    .panel, .member {
+      padding: 1.4rem;
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      background: white;
+    }
+
+    .login h1 { margin: .5rem 0 1.5rem; font-size: 1.8rem; }
+    .brand { color: var(--purple); font-weight: 800; }
+    form { display: grid; gap: 1rem; }
+
+    header {
+      padding: 1.5rem max(1.25rem, calc((100% - 1150px) / 2));
+      background: var(--plum);
+      color: white;
+    }
+
+    .header-row, .actions, .toolbar, .member-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .75rem;
+    }
+
+    .header-row, .member-top { justify-content: space-between; }
+    header h1 { font-size: 1.6rem; }
+    #account { overflow-wrap: anywhere; font-size: .9rem; }
+
+    main { max-width: 1200px; margin: auto; padding: 1.25rem; }
+    .toolbar { margin-bottom: 1rem; }
+    .search { flex: 1 1 280px; }
+    .search label { font-size: .9rem; }
+
+    .notice {
+      margin: 1rem 0;
+      padding: .85rem 1rem;
+      border-radius: .65rem;
+      background: #eee4f3;
+      overflow-wrap: anywhere;
+    }
+
+    .notice.error { background: #fff0f0; color: #9b2438; }
+    #summary { color: var(--muted); margin-bottom: 1rem; }
+    .members { display: grid; gap: 1rem; }
+    .member { min-width: 0; }
+    .member h2 { font-size: 1.2rem; overflow-wrap: anywhere; }
+    .member dl { margin: 1rem 0; }
+    .member dt { margin-top: .7rem; color: var(--muted); font-size: .85rem; }
+    .member dd { margin: .2rem 0 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .member select { min-width: 130px; }
+    .member-error { color: #9b2438; margin-top: .7rem; overflow-wrap: anywhere; }
+    .empty { padding: 3rem 1rem; text-align: center; color: var(--muted); }
+
+    dialog {
+      width: min(580px, calc(100% - 2rem));
+      max-height: 90svh;
+      padding: 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      background: var(--paper);
+      color: var(--plum);
+    }
+
+    dialog::backdrop { background: #210c2ab3; }
+    dialog h2 { margin-bottom: 1rem; }
+    .dialog-actions { justify-content: flex-end; }
+
+    @media (min-width: 720px) {
+      main { padding: 2rem; }
+      .members { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <section class="login" id="login-view" hidden>
+    <div class="panel">
+      <p class="brand">台完水果霸</p>
+      <h1>會員管理後台</h1>
+      <form id="login-form">
+        <label>
+          Email
+          <input id="login-email" type="email" autocomplete="username" required>
+        </label>
+        <label>
+          密碼
+          <input id="login-password" type="password"
+                 autocomplete="current-password" required>
+        </label>
+        <button class="primary" id="login-button" type="submit">登入</button>
+        <p id="login-error" class="notice error" role="alert" hidden></p>
+      </form>
+    </div>
+  </section>
+
+  <p id="boot-status" class="notice" role="status">正在確認登入狀態…</p>
+
+  <div id="admin-view" hidden>
+    <header>
+      <div class="header-row">
+        <div>
+          <p>台完水果霸</p>
+          <h1>會員管理後台</h1>
+          <p id="account"></p>
+        </div>
+        <button type="button" id="logout-button">登出</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="toolbar">
+        <div class="search">
+          <label for="search">搜尋會員</label>
+          <input id="search" type="search"
+                 placeholder="搜尋稱呼、電話、Email 或留言">
+        </div>
+        <button type="button" id="refresh-button">重新整理</button>
+        <button type="button" class="primary" id="add-button">新增會員</button>
+      </div>
+
+      <p id="page-notice" class="notice" role="status" hidden></p>
+      <p id="summary" aria-live="polite"></p>
+      <div class="members" id="members"></div>
+      <p id="empty" class="empty" hidden>目前沒有符合條件的會員。</p>
+    </main>
+  </div>
+
+  <dialog id="member-dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title">新增會員</h2>
+    <form id="member-form">
+      <label>
+        稱呼
+        <input name="name" maxlength="120" required autocomplete="name">
+      </label>
+      <label>
+        電話 <span>選填</span>
+        <input name="phone" type="tel" maxlength="80" autocomplete="tel">
+      </label>
+      <label>
+        Email <span>選填</span>
+        <input name="email" type="email" maxlength="254" autocomplete="email">
+      </label>
+      <label>
+        想問什麼 <span>選填</span>
+        <textarea name="message" maxlength="10000"></textarea>
+      </label>
+      <label>
+        狀態
+        <select name="status">
+          <option value="new">新留言</option>
+          <option value="contacted">已聯絡</option>
+          <option value="done">已完成</option>
+        </select>
+      </label>
+
+      <p id="save-error" class="notice error" role="alert" hidden></p>
+      <div class="actions dialog-actions">
+        <button type="button" id="cancel-button">取消</button>
+        <button class="primary" type="submit" id="save-button">儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    "use strict";
+
+    const $ = (id) => document.getElementById(id);
+    const statuses = {
+      new: "新留言",
+      contacted: "已聯絡",
+      done: "已完成"
+    };
+    const columns = "id,name,phone,email,message,status,created_at";
+
+    let client;
+    let currentUser = null;
+    let members = [];
+    let editingId = null;
+    let saving = false;
+    let loading = false;
+    let loadVersion = 0;
+    const updatingIds = new Set();
+
+    function notice(element, message, isError = false) {
+      element.textContent = message;
+      element.hidden = !message;
+      element.classList.toggle("error", isError);
+    }
+
+    function errorText(error) {
+      return error?.message || "發生未知錯誤，請稍後再試。";
+    }
+
+    function showSession(session) {
+      const nextUser = session?.user || null;
+      const changed = nextUser?.id !== currentUser?.id;
+      currentUser = nextUser;
+      $("boot-status").hidden = true;
+      $("login-view").hidden = Boolean(currentUser);
+      $("admin-view").hidden = !currentUser;
+
+      if (changed || !currentUser) {
+        loadVersion++;
+        loading = false;
+        members = [];
+        $("members").replaceChildren();
+        $("summary").textContent = "";
+        $("search").value = "";
+        notice($("page-notice"), "");
+        if ($("member-dialog").open) $("member-dialog").close();
+      }
+
+      $("account").textContent = currentUser?.email || "";
+
+      if (currentUser && changed) {
+        setTimeout(loadMembers, 0);
+      }
+
+      if (!currentUser) {
+        $("login-password").value = "";
+      }
+    }
+
+    function formatTime(value) {
+      if (!value) return "未記錄";
+      const date = new Date(value);
+      return Number.isNaN(date.getTime())
+        ? "時間格式無法辨識"
+        : date.toLocaleString("zh-TW", { hour12: false });
+    }
+
+    function appendDetail(list, title, value) {
+      const term = document.createElement("dt");
+      const detail = document.createElement("dd");
+      term.textContent = title;
+      detail.textContent = value == null || value === "" ? "未填" : String(value);
+      list.append(term, detail);
+    }
+
+    function renderMembers() {
+      const query = $("search").value.trim().toLocaleLowerCase();
+      const filtered = members.filter((member) =>
+        [member.name, member.phone, member.email, member.message].some(
+          (value) => String(value ?? "").toLocaleLowerCase().includes(query)
+        )
+      );
+
+      const fragment = document.createDocumentFragment();
+
+      for (const member of filtered) {
+        const card = document.createElement("article");
+        card.className = "member";
+
+        const top = document.createElement("div");
+        top.className = "member-top";
+
+        const title = document.createElement("h2");
+        title.textContent = member.name || "未填稱呼";
+
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "修改資料";
+        edit.disabled = updatingIds.has(member.id);
+        edit.addEventListener("click", () => openEditor(member));
+
+        top.append(title, edit);
+
+        const details = document.createElement("dl");
+        appendDetail(details, "電話", member.phone);
+        appendDetail(details, "Email", member.email);
+        appendDetail(details, "想問什麼", member.message);
+        appendDetail(details, "建立時間", formatTime(member.created_at));
+
+        const label = document.createElement("label");
+        label.textContent = "狀態";
+        const select = document.createElement("select");
+
+        if (!Object.hasOwn(statuses, member.status)) {
+          const legacy = document.createElement("option");
+          legacy.value = member.status ?? "";
+          legacy.textContent = member.status
+            ? "既有狀態：" + member.status
+            : "未設定";
+          select.append(legacy);
+        }
+
+        for (const [value, text] of Object.entries(statuses)) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = text;
+          select.append(option);
+        }
+
+        select.value = member.status ?? "";
+        select.disabled = updatingIds.has(member.id);
+        label.append(select);
+
+        const error = document.createElement("p");
+        error.className = "member-error";
+        error.setAttribute("role", "alert");
+        error.hidden = true;
+
+        select.addEventListener("change", () =>
+          updateStatus(member, select, edit, error)
+        );
+
+        card.append(top, details, label, error);
+        fragment.append(card);
+      }
+
+      $("members").replaceChildren(fragment);
+      $("summary").textContent =
+        "共 " + members.length + " 位會員，顯示 " + filtered.length + " 位";
+      $("empty").hidden = filtered.length > 0 || loading;
+    }
+
+    async function loadMembers() {
+      if (!currentUser || updatingIds.size || saving) return;
+      const version = ++loadVersion;
+      const userId = currentUser.id;
+      loading = true;
+      $("refresh-button").disabled = true;
+      notice($("page-notice"), "正在讀取會員資料…");
+      $("empty").hidden = true;
+
+      try {
+        // 分批讀取，避免只顯示 Supabase 預設上限內的資料。
+        const result = [];
+        const pageSize = 500;
+        let offset = 0;
+
+        while (true) {
+          const { data, error } = await client
+            .from("members")
+            .select(columns)
+            .order("created_at", { ascending: false, nullsFirst: false })
+            .order("id", { ascending: false })
+            .range(offset, offset + pageSize - 1);
+
+          if (error) throw error;
+          if (version !== loadVersion || currentUser?.id !== userId) return;
+
+          result.push(...data);
+          if (data.length === 0) break;
+          offset += data.length;
+        }
+
+        members = result;
+        notice($("page-notice"), "");
+      } catch (error) {
+        if (version !== loadVersion || currentUser?.id !== userId) return;
+        notice($("page-notice"), "讀取失敗：" + errorText(error), true);
+      } finally {
+        if (version === loadVersion) {
+          loading = false;
+          $("refresh-button").disabled = false;
+          renderMembers();
+        }
+      }
+    }
+
+    async function updateStatus(member, select, edit, errorElement) {
+      if (!currentUser || updatingIds.has(member.id)) return;
+      const oldStatus = member.status;
+      const userId = currentUser.id;
+      updatingIds.add(member.id);
+      select.disabled = true;
+      edit.disabled = true;
+      errorElement.hidden = true;
+
+      try {
+        const { data, error } = await client
+          .from("members")
+          .update({ status: select.value })
+          .eq("id", member.id)
+          .select(columns)
+          .single();
+
+        if (error) throw error;
+        if (currentUser?.id !== userId) return;
+        Object.assign(member, data);
+      } catch (error) {
+        if (currentUser?.id !== userId) return;
+        select.value = oldStatus ?? "";
+        errorElement.textContent = "狀態儲存失敗：" + errorText(error);
+        errorElement.hidden = false;
+      } finally {
+        updatingIds.delete(member.id);
+        select.disabled = false;
+        edit.disabled = false;
+      }
+    }
+
+    function openEditor(member = null) {
+      if (!currentUser || saving) return;
+      editingId = member?.id ?? null;
+      $("member-form").reset();
+      $("dialog-title").textContent = member ? "修改會員資料" : "新增會員";
+      notice($("save-error"), "");
+
+      for (const field of ["name", "phone", "email", "message"]) {
+        $("member-form").elements.namedItem(field).value = member?.[field] ?? "";
+      }
+
+      const select = $("member-form").elements.namedItem("status");
+      for (const option of Array.from(select.options)) {
+        if (!Object.hasOwn(statuses, option.value)) option.remove();
+      }
+
+      if (member && !Object.hasOwn(statuses, member.status)) {
+        const option = document.createElement("option");
+        option.value = member.status ?? "";
+        option.textContent = member.status
+          ? "既有狀態：" + member.status
+          : "未設定";
+        select.append(option);
+      }
+
+      select.value = member ? (member.status ?? "") : "new";
+      $("member-dialog").showModal();
+    }
+
+    $("search").addEventListener("input", renderMembers);
+    $("refresh-button").addEventListener("click", loadMembers);
+    $("add-button").addEventListener("click", () => openEditor());
+
+    $("cancel-button").addEventListener("click", () => {
+      if (!saving) $("member-dialog").close();
+    });
+
+    $("member-dialog").addEventListener("cancel", (event) => {
+      if (saving) event.preventDefault();
+    });
+
+    $("login-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (!client) return;
+
+      $("login-button").disabled = true;
+      notice($("login-error"), "");
+
+      try {
+        const { data, error } = await client.auth.signInWithPassword({
+          email: $("login-email").value.trim(),
+          password: $("login-password").value
+        });
+
+        if (error) throw error;
+        showSession(data.session);
+      } catch (error) {
+        notice($("login-error"), "登入失敗：" + errorText(error), true);
+      } finally {
+        $("login-button").disabled = false;
+      }
+    });
+
+    $("logout-button").addEventListener("click", async () => {
+      $("logout-button").disabled = true;
+      try {
+        const { error } = await client.auth.signOut({ scope: "local" });
+        if (error) throw error;
+        showSession(null);
+      } catch (error) {
+        notice($("page-notice"), "登出失敗：" + errorText(error), true);
+      } finally {
+        $("logout-button").disabled = false;
+      }
+    });
+
+    $("member-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (saving || !currentUser) return;
+
+      const form = $("member-form");
+      const name = form.elements.namedItem("name").value.trim();
+
+      if (!name) {
+        notice($("save-error"), "請填寫稱呼。", true);
+        return;
+      }
+
+      const original = members.find((member) => member.id === editingId);
+      const selectedStatus = form.elements.namedItem("status").value;
+      const payload = {
+        name,
+        phone: form.elements.namedItem("phone").value.trim() || null,
+        email: form.elements.namedItem("email").value.trim() || null,
+        message: form.elements.namedItem("message").value.trim() || null,
+        status: selectedStatus || original?.status || null
+      };
+
+      const userId = currentUser.id;
+      const id = editingId;
+      saving = true;
+      $("save-button").disabled = true;
+      $("cancel-button").disabled = true;
+      form.setAttribute("aria-busy", "true");
+      notice($("save-error"), "");
+
+      try {
+        let query;
+
+        if (id !== null) {
+          query = client.from("members").update(payload).eq("id", id);
+        } else {
+          query = client.from("members").insert({
+            ...payload,
+            created_at: new Date().toISOString()
+          });
+        }
+
+        const { data, error } = await query.select(columns).single();
+        if (error) throw error;
+        if (currentUser?.id !== userId) return;
+
+        const index = members.findIndex((member) => member.id === data.id);
+        if (index === -1) {
+          members.unshift(data);
+        } else {
+          members[index] = data;
+        }
+
+        members.sort((a, b) => {
+          const timeA = Date.parse(a.created_at) || 0;
+          const timeB = Date.parse(b.created_at) || 0;
+          return timeB - timeA;
+        });
+
+        $("member-dialog").close();
+        renderMembers();
+        notice($("page-notice"), id === null ? "會員已新增。" : "會員資料已儲存。");
+      } catch (error) {
+        if (currentUser?.id === userId) {
+          notice($("save-error"), "儲存失敗：" + errorText(error), true);
+        }
+      } finally {
+        saving = false;
+        $("save-button").disabled = false;
+        $("cancel-button").disabled = false;
+        form.removeAttribute("aria-busy");
+      }
+    });
+
+    async function initialize() {
+      try {
+        if (!window.supabase) {
+          throw new Error("連線工具載入失敗，請檢查網路後重新整理。");
+        }
+
+        client = window.supabase.createClient(
+          "https://fzjrumzjdqfotlwhcjzj.supabase.co",
+          "sb_publishable_qEqW8TC4IU2ag_t7AUk1Ww_fwDcWKeG"
+        );
+
+        client.auth.onAuthStateChange((_event, session) => {
+          showSession(session);
+        });
+
+        const { data, error } = await client.auth.getSession();
+        if (error) throw error;
+        showSession(data.session);
+      } catch (error) {
+        $("boot-status").hidden = true;
+        $("login-view").hidden = false;
+        notice($("login-error"), errorText(error), true);
+      }
+    }
+
+    initialize();
+  </script>
+</body>
+</html>
+```
